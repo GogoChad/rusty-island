@@ -15,7 +15,11 @@ try {
         'Accept'     = 'application/vnd.github+json'
     }
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers $headers -TimeoutSec 20
-    $tag = ([string]$release.tag_name).TrimStart('v')
+    $tagName = [string]$release.tag_name
+    if ($tagName -notmatch '^v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$') {
+        throw 'La dernière version a un tag invalide.'
+    }
+    $tag = $Matches[1]
     $latest = [version]$tag
     $current = [version]$CurrentVersion
 
