@@ -36,6 +36,7 @@ pub struct Renderer {
     size: (i32, i32),
     wic: IWICImagingFactory,
     factory: ID2D1Factory,
+    writer: IDWriteFactory,
     /// Opacité appliquée à tout ce qui est dessiné (fondus).
     pub alpha: std::cell::Cell<f32>,
 }
@@ -78,6 +79,7 @@ impl Renderer {
             small: font(12.0, DWRITE_FONT_WEIGHT_NORMAL)?,
             body: font(14.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?,
             big: font(30.0, DWRITE_FONT_WEIGHT_SEMI_BOLD)?,
+            writer: dw,
             wic: CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?,
             rt,
             factory,
@@ -146,6 +148,27 @@ impl Renderer {
         // NO_SNAP : le texte glisse au sous-pixel, sans saccades.
         let opts = D2D1_DRAW_TEXT_OPTIONS(D2D1_DRAW_TEXT_OPTIONS_CLIP.0 | D2D1_DRAW_TEXT_OPTIONS_NO_SNAP.0);
         self.rt.DrawText(&wide, f, &d2r(r), &self.brush, opts, DWRITE_MEASURING_MODE_NATURAL);
+    }
+
+    pub unsafe fn text_width(&self, s: &str, f: &IDWriteTextFormat) -> f32 {
+        if s.is_empty() {
+            return 0.0;
+        }
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        let Ok(layout) = self.writer.CreateTextLayout(&wide, f, 8192.0, 64.0) else { return 0.0 };
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        if layout.GetMetrics(&mut metrics).is_ok() { metrics.widthIncludingTrailingWhitespace } else { 0.0 }
+    }
+
+    pub unsafe fn scrolling_text(&self, s: &str, f: &IDWriteTextFormat, r: Rect, color: D2D1_COLOR_F, offset: f32, text_width: f32) {
+        self.rt.PushAxisAlignedClip(&d2r(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        let _ = f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        self.paint(color);
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        let layout = d2r((r.0 + offset, r.1, text_width.max(r.2) + 8.0, r.3));
+        let opts = D2D1_DRAW_TEXT_OPTIONS(D2D1_DRAW_TEXT_OPTIONS_NO_SNAP.0);
+        self.rt.DrawText(&wide, f, &layout, &self.brush, opts, DWRITE_MEASURING_MODE_NATURAL);
+        self.rt.PopAxisAlignedClip();
     }
 
     unsafe fn source(&self, bytes: &[u8]) -> Result<IWICFormatConverter> {

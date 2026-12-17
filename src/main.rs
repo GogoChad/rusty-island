@@ -23,22 +23,45 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const WIN_W: f32 = 520.0;
+const WIN_W: f32 = 760.0;
 const WIN_H: f32 = 280.0;
 const CX: f32 = WIN_W / 2.0;
 const NOTCH: (f32, f32) = (180.0, 8.0);
 const PEEK: (f32, f32) = (340.0, 44.0);
-const OPEN: (f32, f32) = (420.0, 270.0);
+const OPEN: (f32, f32) = (640.0, 270.0);
 const OX: f32 = (WIN_W - OPEN.0) / 2.0;
 const ACCENT: u32 = 0x8b7cff;
 const TICK: usize = 1;
 const T_OPEN: usize = 2;
 const T_CLOSE: usize = 3;
-const PREV: Rect = (OX + 144.0, 112.0, 36.0, 36.0);
-const PLAY: Rect = (OX + 190.0, 110.0, 40.0, 40.0);
-const NEXT: Rect = (OX + 240.0, 112.0, 36.0, 36.0);
+const PREV: Rect = (CX - 66.0, 112.0, 36.0, 36.0);
+const PLAY: Rect = (CX - 20.0, 110.0, 40.0, 40.0);
+const NEXT: Rect = (CX + 30.0, 112.0, 36.0, 36.0);
 const CHIPS: [(Rect, u64); 3] = [((OX + 20.0, 166.0, 50.0, 26.0), 5), ((OX + 76.0, 166.0, 50.0, 26.0), 15), ((OX + 132.0, 166.0, 50.0, 26.0), 25)];
-const STOP: Rect = (OX + 188.0, 166.0, 72.0, 26.0);
+const STOP: Rect = (CX - 36.0, 166.0, 72.0, 26.0);
+const TITLE_BOX: Rect = (OX + 98.0, 24.0, 360.0, 24.0);
+const SETTINGS_BUTTON: Rect = (OX + OPEN.0 - 40.0, 18.0, 24.0, 24.0);
+const LANG_FR: Rect = (OX + 20.0, 108.0, 112.0, 34.0);
+const LANG_EN: Rect = (OX + 144.0, 108.0, 112.0, 34.0);
+const THEME_DARK: Rect = (OX + 20.0, 180.0, 128.0, 36.0);
+const THEME_LIGHT: Rect = (OX + 160.0, 180.0, 128.0, 36.0);
+const THEME_MIDNIGHT: Rect = (OX + 300.0, 180.0, 148.0, 36.0);
+const SETTINGS_DONE: Rect = (OX + OPEN.0 - 112.0, 222.0, 92.0, 30.0);
+
+#[derive(Clone, Copy)]
+struct Palette {
+    background: u32,
+    foreground: u32,
+    accent: u32,
+}
+
+fn palette(theme: u8) -> Palette {
+    match theme {
+        1 => Palette { background: 0xf5f5f7, foreground: 0x1c1c1e, accent: 0x007aff },
+        2 => Palette { background: 0x101624, foreground: 0xf2f5ff, accent: 0x64d2ff },
+        _ => Palette { background: 0x080809, foreground: 0xffffff, accent: ACCENT },
+    }
+}
 
 /// Ressort amorti, intégré par pas de 2 ms : même mouvement à 60 comme à 240 Hz.
 struct Spring {
@@ -82,6 +105,9 @@ struct App {
     dynamic: bool,
     quiet: bool,
     screen: String,
+    settings_open: bool,
+    english: bool,
+    theme: u8,
     pinned: bool,
     source: Option<String>,
     dropped: bool,
@@ -93,6 +119,7 @@ struct App {
     media: Shared,
     tx: Sender<Cmd>,
     track: Option<Track>,
+    title_width: f32,
     cover: Option<(u64, ID2D1Bitmap, u32)>,
     stats: sys::Stats,
     timer: Option<(Instant, u64)>,
@@ -124,6 +151,26 @@ impl App {
         self.track.as_ref().is_some_and(|t| t.playing)
     }
 
+    fn marquee_offset(&self) -> f32 {
+        let overflow = (self.title_width - TITLE_BOX.2).max(0.0);
+        if overflow < 1.0 {
+            return 0.0;
+        }
+        let speed = 28.0;
+        let pause = 0.9;
+        let travel = overflow / speed;
+        let t = self.phase % (2.0 * (pause + travel));
+        if t < pause {
+            0.0
+        } else if t < pause + travel {
+            -speed * (t - pause)
+        } else if t < 2.0 * pause + travel {
+            -overflow
+        } else {
+            -overflow + speed * (t - 2.0 * pause - travel)
+        }
+    }
+
     fn retarget(&mut self) {
         let (w, h) = if self.open { OPEN } else if self.peek.is_some() { PEEK } else { NOTCH };
         if h != self.h.target {
@@ -140,13 +187,18 @@ impl App {
     }
 
     fn animating(&self) -> bool {
-        self.visible && (!self.w.settled() || !self.h.settled() || (self.playing() && (self.open || self.peek.is_some())))
+        let scrolling_title = self.open && !self.settings_open && self.title_width > TITLE_BOX.2;
+        self.visible && (!self.w.settled() || !self.h.settled() || scrolling_title || (self.playing() && (self.open || self.peek.is_some())))
     }
 
     unsafe fn tick(&mut self, hwnd: HWND) {
         self.stats.refresh();
         let before = self.track.as_ref().map(|t| (t.title.clone(), t.playing));
+        let before_title = self.track.as_ref().map(|t| t.title.clone());
         self.track = self.media.lock().unwrap().clone();
+        if before_title.as_deref() != self.track.as_ref().map(|t| t.title.as_str()) {
+            self.title_width = self.track.as_ref().map_or(0.0, |t| self.r.text_width(&t.title, &self.r.body));
+        }
         let now = Instant::now();
         // Aperçu bref quand un morceau démarre ou change.
         if self.playing() && before != self.track.as_ref().map(|t| (t.title.clone(), t.playing)) {
@@ -169,7 +221,7 @@ impl App {
         if self.timer.is_some_and(|(e, _)| now >= e) {
             self.timer = None;
             self.done = true;
-            self.note = "Minuteur terminé".into();
+            self.note = if self.english { "Timer finished" } else { "Minuteur terminé" }.into();
             if !self.quiet {
                 self.peek = Some(now + Duration::from_secs(6));
                 let _ = MessageBeep(MB_ICONASTERISK);
@@ -211,8 +263,58 @@ impl App {
     unsafe fn art(&self, r: Rect, radius: f32) {
         match &self.cover {
             Some((_, b, _)) => self.r.image(b, r, radius),
-            None => self.r.round(r, radius, rgba(0xffffff, 0.1)),
+            None => self.r.round(r, radius, rgba(palette(self.theme).foreground, 0.1)),
         }
+    }
+
+    unsafe fn setting_button(&self, b: Rect, label: &str, selected: bool, colors: Palette) {
+        let hovered = inside(b, self.mouse);
+        let fill = if selected { rgba(colors.accent, 1.0) } else { rgba(colors.foreground, if hovered { 0.14 } else { 0.07 }) };
+        let text = if selected { rgba(0xffffff, 1.0) } else { rgba(colors.foreground, 1.0) };
+        self.r.round(b, b.3 / 2.0, fill);
+        self.r.text(label, &self.r.small, b, text, 1);
+    }
+
+    unsafe fn settings_icon(&self, b: Rect, colors: Palette) {
+        if inside(b, self.mouse) {
+            self.r.round(b, 14.0, rgba(colors.foreground, 0.1));
+        }
+        for (i, knob) in [10.0, 16.0, 12.0].into_iter().enumerate() {
+            let y = b.1 + 7.0 + i as f32 * 6.0;
+            self.r.round((b.0 + 5.0, y, 18.0, 2.0), 1.0, rgba(colors.foreground, 0.65));
+            self.r.round((b.0 + knob, y - 2.0, 6.0, 6.0), 3.0, rgba(colors.accent, 1.0));
+        }
+    }
+
+    unsafe fn draw_settings(&self, colors: Palette) {
+        let r = &self.r;
+        let fg = rgba(colors.foreground, 1.0);
+        let dim = rgba(colors.foreground, 0.56);
+        r.text(if self.english { "Settings" } else { "Réglages" }, &r.big, (OX + 20.0, 19.0, 300.0, 38.0), fg, 0);
+        r.text(
+            if self.english { "A calmer, more personal Îlot." } else { "Un Îlot plus personnel, tout simplement." },
+            &r.small,
+            (OX + 20.0, 53.0, 420.0, 20.0),
+            dim,
+            0,
+        );
+        r.round((OX + 20.0, 82.0, OPEN.0 - 40.0, 1.0), 0.5, rgba(colors.foreground, 0.1));
+        r.text(if self.english { "Language" } else { "Langue" }, &r.body, (OX + 20.0, 83.0, 220.0, 20.0), fg, 0);
+        self.setting_button(LANG_FR, "Français", !self.english, colors);
+        self.setting_button(LANG_EN, "English", self.english, colors);
+        r.round((OX + 20.0, 153.0, OPEN.0 - 40.0, 1.0), 0.5, rgba(colors.foreground, 0.1));
+        r.text(if self.english { "Appearance" } else { "Apparence" }, &r.body, (OX + 20.0, 154.0, 240.0, 20.0), fg, 0);
+        self.setting_button(THEME_DARK, if self.english { "Dark" } else { "Sombre" }, self.theme == 0, colors);
+        self.setting_button(THEME_LIGHT, if self.english { "Light" } else { "Clair" }, self.theme == 1, colors);
+        self.setting_button(THEME_MIDNIGHT, if self.english { "Midnight" } else { "Nuit bleue" }, self.theme == 2, colors);
+        r.text(
+            if self.english { "Changes are saved automatically." } else { "Les changements sont enregistrés automatiquement." },
+            &r.small,
+            (OX + 20.0, 226.0, 410.0, 20.0),
+            dim,
+            0,
+        );
+        self.setting_button(SETTINGS_DONE, if self.english { "Done" } else { "Terminé" }, true, colors);
     }
 
     unsafe fn equalizer(&self, x: f32, cy: f32, color: u32) {
@@ -226,10 +328,11 @@ impl App {
 
     unsafe fn icons(&self) {
         let r = &self.r;
-        let (white, black) = (rgba(0xffffff, 1.0), rgba(0, 1.0));
+        let colors = palette(self.theme);
+        let (white, black) = (rgba(colors.foreground, 1.0), rgba(colors.background, 1.0));
         for (b, dir) in [(PREV, -1.0f32), (NEXT, 1.0)] {
             if inside(b, self.mouse) {
-                r.round(b, 18.0, rgba(0xffffff, 0.12));
+                r.round(b, 18.0, rgba(colors.foreground, 0.12));
             }
             let (x, y) = (b.0 + 18.0, b.1 + 18.0);
             r.triangle((x - 7.0 * dir, y - 7.0), (x + 4.0 * dir, y), (x - 7.0 * dir, y + 7.0), white);
@@ -249,11 +352,14 @@ impl App {
     unsafe fn draw(&self, hwnd: HWND) {
         let (w, h) = (self.w.x.max(NOTCH.0 * 0.8), self.h.x.max(2.0));
         let r = &self.r;
-        let white = rgba(0xffffff, 1.0);
-        let dim = rgba(0xffffff, 0.5);
-        let accent = self.cover.as_ref().map_or(ACCENT, |c| c.2);
+        let colors = palette(self.theme);
+        let white = rgba(colors.foreground, 1.0);
+        let dim = rgba(colors.foreground, 0.56);
+        let accent = if self.theme == 0 { self.cover.as_ref().map_or(colors.accent, |c| c.2) } else { colors.accent };
         let openness = ((h - PEEK.1) / (OPEN.1 - PEEK.1)).clamp(0.0, 1.0);
         let left = self.timer.map(|(e, total)| (e.saturating_duration_since(Instant::now()).as_secs() + 1, total));
+        let progress_width = OPEN.0 - 124.0;
+        let progress_x = OX + 62.0;
 
         r.rt.BeginDraw();
         r.rt.Clear(Some(&rgba(0, 0.0)));
@@ -262,7 +368,7 @@ impl App {
             let s = i as f32 * 2.5;
             r.notch(CX, w + s, h + s, rgba(0, 0.07 * openness));
         }
-        r.notch(CX, w, h, rgba(0, 1.0));
+        r.notch(CX, w, h, rgba(colors.background, 1.0));
         r.clip((CX - w / 2.0, 0.0, w, h));
 
         // Encoche au repos : un simple trait de couleur (musique ou minuteur).
@@ -292,54 +398,70 @@ impl App {
             r.alpha.set(a);
             let shift = windows::Foundation::Numerics::Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: (a - 1.0) * 10.0 };
             r.rt.SetTransform(&shift);
-            let (time, date) = sys::clock();
-            self.art((OX + 20.0, 16.0, 64.0, 64.0), 14.0);
-            let (title, artist) = self.track.as_ref().map_or(("Aucune lecture", "Lance un morceau"), |t| (&t.title, &t.artist));
-            r.text(title, &r.body, (OX + 98.0, 24.0, 210.0, 24.0), white, 0);
-            r.text(artist, &r.small, (OX + 98.0, 48.0, 160.0, 20.0), dim, 0);
-            r.text(&time, &r.big, (OX + 290.0, 18.0, 110.0, 36.0), white, 2);
-            r.text(&date, &r.small, (OX + 260.0, 54.0, 140.0, 18.0), dim, 2);
-            let (pos, dur) = self.track.as_ref().map_or((0.0, 0.0), |t| (t.position.min(t.duration), t.duration));
-            r.text(&mmss(pos as u64), &r.small, (OX + 20.0, 90.0, 40.0, 16.0), dim, 0);
-            r.text(&mmss(dur as u64), &r.small, (OX + 360.0, 90.0, 40.0, 16.0), dim, 2);
-            r.round((OX + 62.0, 96.0, 296.0, 5.0), 2.5, rgba(0xffffff, 0.14));
-            if dur > 0.0 {
-                r.round((OX + 62.0, 96.0, 296.0 * pos / dur, 5.0), 2.5, rgba(accent, 1.0));
-            }
-            self.icons();
-            self.equalizer(OX + 376.0, 130.0, accent);
-            r.round((OX + 20.0, 157.0, 380.0, 1.0), 0.5, rgba(0xffffff, 0.09));
-            for (b, min) in CHIPS {
-                r.round(b, 13.0, rgba(0xffffff, if inside(b, self.mouse) { 0.2 } else { 0.09 }));
-                r.text(&format!("{min} min"), &r.small, b, white, 1);
-            }
-            if let Some((s, _)) = left {
-                r.round(STOP, 13.0, rgba(accent, 0.35));
-                r.text(&format!("{}  ✕", mmss(s)), &r.small, STOP, white, 1);
-            }
-            let mut info = format!("CPU {:.0}%  RAM {:.0}%", self.stats.cpu * 100.0, self.stats.ram * 100.0);
-            if let Some(b) = self.stats.battery {
-                info = format!("CPU {:.0}  RAM {:.0}  BAT {b}", self.stats.cpu * 100.0, self.stats.ram * 100.0);
-            }
-            r.text(&info, &r.small, (OX + 262.0, 166.0, 138.0, 26.0), dim, 2);
-            r.round((OX + 20.0, 196.0, 380.0, 1.0), 0.5, rgba(0xffffff, 0.09));
-            match &self.source {
-                Some(s) => {
-                    let name = s.rsplit('\\').next().unwrap_or(s);
-                    r.text(&format!("Convertir : {name}"), &r.small, (OX + 20.0, 199.0, 380.0, 18.0), dim, 0);
-                    for (i, f) in extra::formats(s).iter().enumerate() {
-                        let b = conv(i);
-                        r.round(b, 12.0, rgba(accent, if inside(b, self.mouse) { 0.55 } else { 0.25 }));
-                        r.text(&f.to_uppercase(), &r.small, b, white, 1);
-                    }
+            if self.settings_open {
+                self.draw_settings(colors);
+            } else {
+                let (time, date) = sys::clock(self.english);
+                self.art((OX + 20.0, 16.0, 64.0, 64.0), 14.0);
+                let (title, artist) = self.track.as_ref().map_or_else(
+                    || if self.english { ("Nothing playing", "Start playing some music") } else { ("Aucune lecture", "Lance un morceau") },
+                    |t| (t.title.as_str(), t.artist.as_str()),
+                );
+                r.scrolling_text(title, &r.body, TITLE_BOX, white, self.marquee_offset(), self.title_width);
+                r.text(artist, &r.small, (TITLE_BOX.0, 48.0, TITLE_BOX.2, 20.0), dim, 0);
+                r.text(&time, &r.big, (OX + OPEN.0 - 150.0, 18.0, 100.0, 36.0), white, 2);
+                r.text(&date, &r.small, (OX + OPEN.0 - 180.0, 54.0, 130.0, 18.0), dim, 2);
+                self.settings_icon(SETTINGS_BUTTON, colors);
+
+                let (pos, dur) = self.track.as_ref().map_or((0.0, 0.0), |t| (t.position.min(t.duration), t.duration));
+                r.text(&mmss(pos as u64), &r.small, (OX + 20.0, 90.0, 40.0, 16.0), dim, 0);
+                r.text(&mmss(dur as u64), &r.small, (OX + OPEN.0 - 60.0, 90.0, 40.0, 16.0), dim, 2);
+                r.round((progress_x, 96.0, progress_width, 5.0), 2.5, rgba(colors.foreground, 0.14));
+                if dur > 0.0 {
+                    r.round((progress_x, 96.0, progress_width * pos / dur, 5.0), 2.5, rgba(accent, 1.0));
                 }
-                None => r.text("Glisse un fichier sur l’encoche, ou copie un lien YouTube", &r.small, (OX + 20.0, 208.0, 380.0, 30.0), dim, 1),
-            }
-            if self.job.lock().unwrap().0 {
-                r.text("Conversion…", &r.small, (OX + 290.0, 218.0, 110.0, 24.0), white, 2);
-                r.text("Conversion en cours…", &r.small, (OX + 20.0, 244.0, 380.0, 18.0), dim, 0);
-            } else if self.done {
-                r.text(&self.note, &r.small, (OX + 20.0, 244.0, 380.0, 18.0), white, 0);
+                self.icons();
+                self.equalizer(OX + OPEN.0 - 48.0, 130.0, accent);
+                r.round((OX + 20.0, 157.0, OPEN.0 - 40.0, 1.0), 0.5, rgba(colors.foreground, 0.09));
+                for (b, min) in CHIPS {
+                    r.round(b, 13.0, rgba(colors.foreground, if inside(b, self.mouse) { 0.16 } else { 0.08 }));
+                    r.text(&format!("{min} min"), &r.small, b, white, 1);
+                }
+                if let Some((s, _)) = left {
+                    r.round(STOP, 13.0, rgba(accent, 0.3));
+                    r.text(&format!("{}  ✕", mmss(s)), &r.small, STOP, white, 1);
+                }
+                let mut info = format!("CPU {:.0}%  RAM {:.0}%", self.stats.cpu * 100.0, self.stats.ram * 100.0);
+                if let Some(b) = self.stats.battery {
+                    info = format!("CPU {:.0}  RAM {:.0}  BAT {b}", self.stats.cpu * 100.0, self.stats.ram * 100.0);
+                }
+                r.text(&info, &r.small, (OX + OPEN.0 - 178.0, 166.0, 158.0, 26.0), dim, 2);
+                r.round((OX + 20.0, 196.0, OPEN.0 - 40.0, 1.0), 0.5, rgba(colors.foreground, 0.09));
+                match &self.source {
+                    Some(s) => {
+                        let name = s.rsplit('\\').next().unwrap_or(s);
+                        let prefix = if self.english { "Convert: " } else { "Convertir : " };
+                        r.text(&format!("{prefix}{name}"), &r.small, (OX + 20.0, 199.0, OPEN.0 - 40.0, 18.0), dim, 0);
+                        for (i, f) in extra::formats(s).iter().enumerate() {
+                            let b = conv(i);
+                            r.round(b, 12.0, rgba(accent, if inside(b, self.mouse) { 0.55 } else { 0.25 }));
+                            r.text(&f.to_uppercase(), &r.small, b, white, 1);
+                        }
+                    }
+                    None => r.text(
+                        if self.english { "Drop a file on the island or copy a YouTube link" } else { "Glisse un fichier sur l’encoche, ou copie un lien YouTube" },
+                        &r.small,
+                        (OX + 20.0, 208.0, OPEN.0 - 40.0, 30.0),
+                        dim,
+                        1,
+                    ),
+                }
+                if self.job.lock().unwrap().0 {
+                    r.text(if self.english { "Converting…" } else { "Conversion…" }, &r.small, (OX + OPEN.0 - 130.0, 218.0, 110.0, 24.0), white, 2);
+                    r.text(if self.english { "Conversion in progress…" } else { "Conversion en cours…" }, &r.small, (OX + 20.0, 244.0, OPEN.0 - 40.0, 18.0), dim, 0);
+                } else if self.done {
+                    r.text(&self.note, &r.small, (OX + 20.0, 244.0, OPEN.0 - 40.0, 18.0), white, 0);
+                }
             }
             r.rt.SetTransform(&windows::Foundation::Numerics::Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: 0.0 });
         }
@@ -354,6 +476,31 @@ impl App {
             self.open = true;
             return;
         }
+        if self.settings_open {
+            if inside(SETTINGS_DONE, self.mouse) {
+                self.settings_open = false;
+            } else if inside(LANG_FR, self.mouse) {
+                self.english = false;
+                extra::save_english(false);
+            } else if inside(LANG_EN, self.mouse) {
+                self.english = true;
+                extra::save_english(true);
+            } else if inside(THEME_DARK, self.mouse) {
+                self.theme = 0;
+                extra::save_theme(self.theme);
+            } else if inside(THEME_LIGHT, self.mouse) {
+                self.theme = 1;
+                extra::save_theme(self.theme);
+            } else if inside(THEME_MIDNIGHT, self.mouse) {
+                self.theme = 2;
+                extra::save_theme(self.theme);
+            }
+            return;
+        }
+        if inside(SETTINGS_BUTTON, self.mouse) {
+            self.settings_open = true;
+            return;
+        }
         for (b, cmd) in [(PREV, Cmd::Prev), (PLAY, Cmd::Toggle), (NEXT, Cmd::Next)] {
             if inside(b, self.mouse) {
                 let _ = self.tx.send(cmd);
@@ -364,13 +511,14 @@ impl App {
                 self.timer = Some((Instant::now() + Duration::from_secs(min * 60), min * 60));
             }
         }
-        if inside((OX + 62.0, 90.0, 296.0, 16.0), self.mouse) {
-            let _ = self.tx.send(Cmd::Seek((self.mouse.0 - OX - 62.0) / 296.0));
+        let progress_width = OPEN.0 - 124.0;
+        if inside((OX + 62.0, 90.0, progress_width, 16.0), self.mouse) {
+            let _ = self.tx.send(Cmd::Seek((self.mouse.0 - OX - 62.0) / progress_width));
         }
         if let Some(s) = self.source.clone() {
             for (i, f) in extra::formats(&s).iter().enumerate() {
                 if inside(conv(i), self.mouse) {
-                    extra::convert(s.clone(), f, self.job.clone());
+                    extra::convert(s.clone(), f, self.job.clone(), self.english);
                     self.dropped = false;
                 }
             }
@@ -405,6 +553,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             let _ = KillTimer(hwnd, wp.0);
             a.open = wp.0 == T_OPEN || a.pinned;
+            if !a.open {
+                a.settings_open = false;
+            }
             a.dropped &= a.open;
             if wp.0 == T_OPEN && !a.dropped {
                 a.source = extra::clipboard_link();
@@ -471,13 +622,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             let mut checks = [false; 4];
             let mut current_screen = String::new();
+            let mut english = false;
             with_app(|a| {
                 checks = [a.dynamic, a.pinned, false, a.quiet];
                 current_screen = a.screen.clone();
+                english = a.english;
             });
             checks[2] = extra::autostart();
             let monitors = extra::displays();
-            match extra::menu(hwnd, checks, &monitors, &current_screen) {
+            match extra::menu(hwnd, checks, &monitors, &current_screen, english) {
                 1 => with_app(|a| {
                     a.dynamic = !a.dynamic;
                     extra::save_dynamic(a.dynamic);
@@ -499,9 +652,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     a.draw(hwnd);
                 }),
                 7 => {
-                    if let Err(e) = extra::check_updates() {
+                    if let Err(e) = extra::check_updates(english) {
                         with_app(|a| {
-                            a.note = format!("Mises à jour indisponibles : {e}");
+                            a.note = if a.english { format!("Updates unavailable: {e}") } else { format!("Mises à jour indisponibles : {e}") };
                             a.done = true;
                             if !a.quiet {
                                 a.peek = Some(Instant::now() + Duration::from_secs(5));
@@ -517,6 +670,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 9 => {
                     let _ = DestroyWindow(hwnd);
                 }
+                10 => with_app(|a| {
+                    a.open = true;
+                    a.settings_open = true;
+                    a.peek = None;
+                    a.hidden_by_user = false;
+                    a.retarget();
+                    a.draw(hwnd);
+                }),
                 id if id >= 100 && (id - 100) < monitors.len() as i32 => {
                     let display = &monitors[(id - 100) as usize];
                     with_app(|a| {
@@ -591,6 +752,9 @@ fn main() -> Result<()> {
             dynamic: extra::load_dynamic(),
             quiet: extra::load_quiet(),
             screen,
+            settings_open: false,
+            english: extra::load_english(),
+            theme: extra::load_theme(),
             pinned: false,
             source: None,
             dropped: false,
@@ -601,6 +765,7 @@ fn main() -> Result<()> {
             media: shared,
             tx,
             track: None,
+            title_width: 0.0,
             cover: None,
             stats: Default::default(),
             timer: None,

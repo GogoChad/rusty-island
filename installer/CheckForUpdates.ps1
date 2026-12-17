@@ -1,13 +1,14 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)] [string] $Repository,
     [Parameter(Mandatory = $true)] [string] $CurrentVersion,
-    [Parameter(Mandatory = $true)] [string] $AppPath
+    [Parameter(Mandatory = $true)] [string] $AppPath,
+    [bool] $English = $false
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 
-$caption = 'Îlot — mises à jour'
+$caption = if ($English) { 'Îlot — updates' } else { 'Îlot — mises à jour' }
 
 try {
     $headers = @{
@@ -20,17 +21,24 @@ try {
     $current = [version]$CurrentVersion
 
     if ($latest -le $current) {
-        [void][System.Windows.Forms.MessageBox]::Show("Îlot est à jour (version $CurrentVersion).", $caption, 'OK', 'Information')
+        $message = if ($English) { "Îlot is up to date (version $CurrentVersion)." } else { "Îlot est à jour (version $CurrentVersion)." }
+        [void][System.Windows.Forms.MessageBox]::Show($message, $caption, 'OK', 'Information')
         exit 0
     }
 
     $asset = $release.assets | Where-Object { $_.name -eq 'ilot-setup-x64.exe' } | Select-Object -First 1
     if (-not $asset) {
+        if ($English) { throw 'The latest release does not include the expected Windows installer.' }
         throw 'La dernière version ne contient pas l’installateur Windows attendu.'
     }
 
+    if ($English) {
+        $prompt = "Version $tag is available (you have $CurrentVersion).`n`nDownload and install it now?"
+    } else {
+        $prompt = "La version $tag est disponible (tu as la version $CurrentVersion).`n`nTélécharger et installer la mise à jour ?"
+    }
     $answer = [System.Windows.Forms.MessageBox]::Show(
-        "La version $tag est disponible (tu as la version $CurrentVersion).`n`nTélécharger et installer la mise à jour ?",
+        $prompt,
         $caption,
         'YesNo',
         'Information'
@@ -46,12 +54,14 @@ try {
         $expected = $Matches[1].ToLowerInvariant()
         $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $expected) {
+            if ($English) { throw 'The downloaded installer failed its security check.' }
             throw 'La vérification de sécurité du fichier téléchargé a échoué.'
         }
     }
 
     $setup = Start-Process -FilePath $installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS') -Wait -PassThru
     if ($setup.ExitCode -ne 0) {
+        if ($English) { throw "The update installer failed (code $($setup.ExitCode))." }
         throw "L’installation de la mise à jour a échoué (code $($setup.ExitCode))."
     }
 
@@ -59,6 +69,19 @@ try {
         Start-Process -FilePath $AppPath
     }
 } catch {
-    [void][System.Windows.Forms.MessageBox]::Show("La mise à jour a échoué :`n$($_.Exception.Message)", $caption, 'OK', 'Error')
+    $status = 0
+    try { $status = [int]$_.Exception.Response.StatusCode } catch { }
+    if ($status -eq 404) {
+        if ($English) {
+            $message = "No public release was found for $Repository.`n`nCheck that the repository is public and that a release has been published (not left as a draft)."
+        } else {
+            $message = "Aucune version publique n’a été trouvée pour $Repository.`n`nVérifie que le dépôt est public et qu’une release est publiée (pas en brouillon)."
+        }
+    } elseif ($English) {
+        $message = "The update check failed:`n$($_.Exception.Message)"
+    } else {
+        $message = "La recherche de mise à jour a échoué :`n$($_.Exception.Message)"
+    }
+    [void][System.Windows.Forms.MessageBox]::Show($message, $caption, 'OK', 'Error')
     exit 1
 }

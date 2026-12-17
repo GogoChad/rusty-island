@@ -47,6 +47,14 @@ fn screen_cfg() -> std::path::PathBuf {
     Path::new(&std::env::var("APPDATA").unwrap_or_default()).join("ilot-screen.cfg")
 }
 
+fn language_cfg() -> std::path::PathBuf {
+    Path::new(&std::env::var("APPDATA").unwrap_or_default()).join("ilot-language.cfg")
+}
+
+fn theme_cfg() -> std::path::PathBuf {
+    Path::new(&std::env::var("APPDATA").unwrap_or_default()).join("ilot-theme.cfg")
+}
+
 pub fn load_dynamic() -> bool {
     std::fs::read_to_string(cfg()).map_or(true, |s| s != "0")
 }
@@ -68,6 +76,22 @@ pub fn load_screen() -> String {
 
 pub fn save_screen(device: &str) {
     let _ = std::fs::write(screen_cfg(), device);
+}
+
+pub fn load_english() -> bool {
+    std::fs::read_to_string(language_cfg()).is_ok_and(|s| s.trim() == "en")
+}
+
+pub fn save_english(english: bool) {
+    let _ = std::fs::write(language_cfg(), if english { "en" } else { "fr" });
+}
+
+pub fn load_theme() -> u8 {
+    std::fs::read_to_string(theme_cfg()).ok().and_then(|s| s.trim().parse::<u8>().ok()).filter(|n| *n <= 2).unwrap_or(0)
+}
+
+pub fn save_theme(theme: u8) {
+    let _ = std::fs::write(theme_cfg(), theme.to_string());
 }
 
 #[derive(Clone, Debug)]
@@ -164,7 +188,7 @@ fn tool(name: &str) -> std::path::PathBuf {
     local.filter(|p| p.exists()).unwrap_or_else(|| name.into())
 }
 
-pub fn convert(src: String, fmt: &'static str, job: Job) {
+pub fn convert(src: String, fmt: &'static str, job: Job, english: bool) {
     if std::mem::replace(&mut job.lock().unwrap().0, true) {
         return;
     }
@@ -188,40 +212,61 @@ pub fn convert(src: String, fmt: &'static str, job: Job) {
         }
         let is_url = src.starts_with("https://");
         let message = match c.output() {
-            Ok(o) if o.status.success() => format!("Conversion {} terminée", fmt.to_uppercase()),
+            Ok(o) if o.status.success() => {
+                if english { format!("{} conversion complete", fmt.to_uppercase()) } else { format!("Conversion {} terminée", fmt.to_uppercase()) }
+            }
             Ok(o) => {
                 let raw = String::from_utf8_lossy(&o.stderr);
                 let raw = if raw.trim().is_empty() { String::from_utf8_lossy(&o.stdout) } else { raw };
-                format!("Échec : {}", conversion_reason(&raw, o.status.code()))
+                if english {
+                    format!("Failed: {}", conversion_reason(&raw, o.status.code(), true))
+                } else {
+                    format!("Échec : {}", conversion_reason(&raw, o.status.code(), false))
+                }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                if is_url { "Outil manquant : installe yt-dlp".into() } else { "Outil manquant : installe FFmpeg".into() }
+                if english {
+                    if is_url { "Missing tool: install yt-dlp".into() } else { "Missing tool: install FFmpeg".into() }
+                } else if is_url {
+                    "Outil manquant : installe yt-dlp".into()
+                } else {
+                    "Outil manquant : installe FFmpeg".into()
+                }
             }
-            Err(e) => format!("Impossible de lancer la conversion : {}", e),
+            Err(e) => {
+                if english { format!("Could not start conversion: {e}") } else { format!("Impossible de lancer la conversion : {e}") }
+            }
         };
         *job.lock().unwrap() = (false, Some(message));
     });
 }
 
-fn conversion_reason(raw: &str, code: Option<i32>) -> String {
+fn conversion_reason(raw: &str, code: Option<i32>, english: bool) -> String {
     let lower = raw.to_lowercase();
+    if lower.contains("could not create process with command") || lower.contains("failed to create process") {
+        return if english {
+            "yt-dlp could not start a helper process; update yt-dlp and check FFmpeg".into()
+        } else {
+            "yt-dlp ne peut pas lancer un outil auxiliaire ; mets-le à jour et vérifie FFmpeg".into()
+        };
+    }
     if lower.contains("file exists") || lower.contains("already exists") || lower.contains("overwrite") {
-        return "le fichier de sortie existe déjà".into();
+        return if english { "the output file already exists" } else { "le fichier de sortie existe déjà" }.into();
     }
     if lower.contains("permission denied") || lower.contains("access is denied") {
-        return "accès refusé au dossier de destination".into();
+        return if english { "access to the destination folder was denied" } else { "accès refusé au dossier de destination" }.into();
     }
     if lower.contains("no such file or directory") || lower.contains("error opening input file") {
-        return "fichier source introuvable ou inaccessible".into();
+        return if english { "the source file could not be found or opened" } else { "fichier source introuvable ou inaccessible" }.into();
     }
     if lower.contains("ffmpeg is not installed") || lower.contains("ffmpeg not found") {
-        return "FFmpeg est requis pour cette conversion".into();
+        return if english { "FFmpeg is required for this conversion" } else { "FFmpeg est requis pour cette conversion" }.into();
     }
     if lower.contains("http error 403") || lower.contains("video unavailable") || lower.contains("sign in to confirm") {
-        return "YouTube a refusé le téléchargement ; mets yt-dlp à jour".into();
+        return if english { "YouTube rejected the download; update yt-dlp" } else { "YouTube a refusé le téléchargement ; mets yt-dlp à jour" }.into();
     }
     if lower.contains("requested format is not available") {
-        return "ce format n’est pas disponible pour ce média".into();
+        return if english { "this format is not available for this media" } else { "ce format n’est pas disponible pour ce média" }.into();
     }
 
     let detail = raw
@@ -236,11 +281,15 @@ fn conversion_reason(raw: &str, code: Option<i32>) -> String {
         let compact: String = detail.chars().take(78).collect();
         return if detail.chars().count() > 78 { format!("{compact}…") } else { compact };
     }
-    format!("le programme s’est arrêté (code {})", code.map_or_else(|| "inconnu".into(), |n| n.to_string()))
+    if english {
+        format!("the process stopped (code {})", code.map_or_else(|| "unknown".into(), |n| n.to_string()))
+    } else {
+        format!("le programme s’est arrêté (code {})", code.map_or_else(|| "inconnu".into(), |n| n.to_string()))
+    }
 }
 
 /// Lance le vérificateur de mises à jour livré avec l’installateur.
-pub fn check_updates() -> std::io::Result<()> {
+pub fn check_updates(english: bool) -> std::io::Result<()> {
     let app_path = std::env::current_exe()?;
     let script = app_path.with_file_name("CheckForUpdates.ps1");
     if !script.exists() {
@@ -252,6 +301,8 @@ pub fn check_updates() -> std::io::Result<()> {
         .args(["-Repository", "GogoChad/rusty-island", "-CurrentVersion", env!("CARGO_PKG_VERSION")])
         .arg("-AppPath")
         .arg(app_path)
+        .arg("-English")
+        .arg(if english { "true" } else { "false" })
         .spawn()
         .map(|_| ())
 }
@@ -290,14 +341,23 @@ fn append_menu_label(menu: HMENU, flags: MENU_ITEM_FLAGS, id: usize, label: &str
     unsafe { AppendMenuW(menu, flags, id, PCWSTR(wide.as_ptr())) }
 }
 
-pub unsafe fn menu(hwnd: HWND, checks: [bool; 4], displays: &[Display], selected_screen: &str) -> i32 {
+pub unsafe fn menu(hwnd: HWND, checks: [bool; 4], displays: &[Display], selected_screen: &str, english: bool) -> i32 {
     let Ok(m) = CreatePopupMenu() else { return 0 };
-    let labels = [
-        w!("Masquer en plein écran / présentation"),
-        w!("Épingler ouvert"),
-        w!("Lancer au démarrage de Windows"),
-        w!("Mode discret (masquer les aperçus)"),
-    ];
+    let labels = if english {
+        [
+            w!("Hide in full screen / presentations"),
+            w!("Keep open"),
+            w!("Run at Windows startup"),
+            w!("Quiet mode (hide previews)"),
+        ]
+    } else {
+        [
+            w!("Masquer en plein écran / présentation"),
+            w!("Épingler ouvert"),
+            w!("Lancer au démarrage de Windows"),
+            w!("Mode discret (masquer les aperçus)"),
+        ]
+    };
     for (i, label) in labels.into_iter().enumerate() {
         let _ = AppendMenuW(m, if checks[i] { MF_CHECKED } else { MF_UNCHECKED }, i + 1, label);
     }
@@ -305,7 +365,11 @@ pub unsafe fn menu(hwnd: HWND, checks: [bool; 4], displays: &[Display], selected
     if let Ok(screen_menu) = CreatePopupMenu() {
         for (i, display) in displays.iter().enumerate() {
             let short_name = display.device.rsplit("DISPLAY").next().unwrap_or(&display.device);
-            let label = if display.primary {
+            let label = if english && display.primary {
+                format!("Main display ({short_name})")
+            } else if english {
+                format!("Display {} ({short_name})", i + 1)
+            } else if display.primary {
                 format!("Écran principal ({short_name})")
             } else {
                 format!("Écran {} ({short_name})", i + 1)
@@ -313,12 +377,18 @@ pub unsafe fn menu(hwnd: HWND, checks: [bool; 4], displays: &[Display], selected
             let flags = if display.device == selected_screen { MF_CHECKED } else { MF_UNCHECKED };
             let _ = append_menu_label(screen_menu, MF_STRING | flags, 100 + i, &label);
         }
-        let _ = AppendMenuW(m, MF_POPUP, screen_menu.0 as usize, w!("Choisir l’écran"));
+        let screen_label = if english { w!("Choose display") } else { w!("Choisir l’écran") };
+        let _ = AppendMenuW(m, MF_POPUP, screen_menu.0 as usize, screen_label);
     }
-    let _ = AppendMenuW(m, MF_STRING, 7, w!("Vérifier les mises à jour"));
+    let update_label = if english { w!("Check for updates") } else { w!("Vérifier les mises à jour") };
+    let settings_label = if english { w!("Settings…") } else { w!("Réglages…") };
+    let show_label = if english { w!("Show / hide") } else { w!("Afficher / masquer") };
+    let quit_label = if english { w!("Quit Îlot") } else { w!("Quitter Îlot") };
+    let _ = AppendMenuW(m, MF_STRING, 7, update_label);
+    let _ = AppendMenuW(m, MF_STRING, 10, settings_label);
     let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
-    let _ = AppendMenuW(m, MF_STRING, 8, w!("Afficher / masquer"));
-    let _ = AppendMenuW(m, MF_STRING, 9, w!("Quitter Îlot"));
+    let _ = AppendMenuW(m, MF_STRING, 8, show_label);
+    let _ = AppendMenuW(m, MF_STRING, 9, quit_label);
     let mut p = POINT::default();
     let _ = GetCursorPos(&mut p);
     let _ = SetForegroundWindow(hwnd);

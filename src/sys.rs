@@ -36,12 +36,17 @@ impl Stats {
     }
 }
 
-pub fn clock() -> (String, String) {
+pub fn clock(english: bool) -> (String, String) {
     let t = unsafe { GetLocalTime() };
-    const DAYS: [&str; 7] = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
-    const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-    (
-        format!("{:02}:{:02}", t.wHour, t.wMinute),
-        format!("{} {} {}", DAYS[t.wDayOfWeek as usize % 7], t.wDay, MONTHS[(t.wMonth as usize + 11) % 12]),
-    )
+    const DAYS_FR: [&str; 7] = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const MONTHS_FR: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    const DAYS_EN: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const MONTHS_EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let (days, months) = if english { (&DAYS_EN, &MONTHS_EN) } else { (&DAYS_FR, &MONTHS_FR) };
+    let date = if english {
+        format!("{}, {} {}", days[t.wDayOfWeek as usize % 7], months[(t.wMonth as usize + 11) % 12], t.wDay)
+    } else {
+        format!("{} {} {}", days[t.wDayOfWeek as usize % 7], t.wDay, months[(t.wMonth as usize + 11) % 12])
+    };
+    (format!("{:02}:{:02}", t.wHour, t.wMinute), date)
 }
