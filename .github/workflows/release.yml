@@ -1,0 +1,49 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Match release tag to Cargo version
+        shell: pwsh
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          $cargoToml = Get-Content Cargo.toml -Raw
+          $versionMatch = [regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $versionMatch.Success) { throw 'Cargo.toml version not found.' }
+          if ($versionMatch.Groups[1].Value -ne $tagVersion) {
+            throw "Tag v$tagVersion does not match Cargo.toml version $($versionMatch.Groups[1].Value)."
+          }
+
+      - name: Build Îlot
+        run: cargo build --release --locked
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $compiler)) { throw 'Inno Setup compiler not found.' }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          & $compiler "/DAppVersion=$version" 'installer\ilot.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Attach installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: ilot-setup-x64.exe
+          fail_on_unmatched_files: true
