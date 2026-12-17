@@ -16,15 +16,19 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Match release tag to Cargo version
+        id: version
         shell: pwsh
         run: |
-          $tagVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          $tagMatch = [regex]::Match($env:GITHUB_REF_NAME, '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$')
+          if (-not $tagMatch.Success) { throw 'Release tag must be vMAJOR.MINOR.PATCH with an optional suffix.' }
+          $tagVersion = $tagMatch.Groups['version'].Value
           $cargoToml = Get-Content Cargo.toml -Raw
           $versionMatch = [regex]::Match($cargoToml, '(?m)^version\s*=\s*"([^"]+)"')
           if (-not $versionMatch.Success) { throw 'Cargo.toml version not found.' }
           if ($versionMatch.Groups[1].Value -ne $tagVersion) {
             throw "Tag v$tagVersion does not match Cargo.toml version $($versionMatch.Groups[1].Value)."
           }
+          "cargo_version=$tagVersion" >> $env:GITHUB_OUTPUT
 
       - name: Build Îlot
         run: cargo build --release --locked
@@ -34,11 +38,12 @@ jobs:
 
       - name: Build installer
         shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.version.outputs.cargo_version }}
         run: |
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           if (-not (Test-Path -LiteralPath $compiler)) { throw 'Inno Setup compiler not found.' }
-          $version = $env:GITHUB_REF_NAME.TrimStart('v')
-          & $compiler "/DAppVersion=$version" 'installer\ilot.iss'
+          & $compiler "/DAppVersion=$env:APP_VERSION" 'installer\ilot.iss'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Attach installer to GitHub Release

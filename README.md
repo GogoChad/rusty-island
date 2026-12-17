@@ -8,7 +8,7 @@ Télécharge `ilot-setup-x64.exe` depuis les [releases GitHub](https://github.co
 
 Le menu de l’icône près de l’horloge permet de choisir l’écran, activer le mode discret, gérer le démarrage automatique et vérifier les mises à jour. Le menu de sélection mémorise l’écran choisi.
 
-Pour publier une nouvelle version, augmente `version` dans `Cargo.toml`, pousse un tag Git correspondant (`v0.4.0`, par exemple), puis pousse ce tag. GitHub Actions compile l’application, crée l’installateur Windows et le joint à la Release. Depuis Îlot, **Vérifier les mises à jour** télécharge et installe la dernière Release stable.
+Pour publier une nouvelle version, augmente `version` dans `Cargo.toml`, pousse un tag Git correspondant (`v0.4.0`, ou `v0.4.0-prodversion` avec un suffixe), puis pousse ce tag. GitHub Actions compile l’application, crée l’installateur Windows et le joint à la Release. Depuis Îlot, **Vérifier les mises à jour** télécharge et installe la dernière Release stable.
 
 ## Fonctionnalités
 
