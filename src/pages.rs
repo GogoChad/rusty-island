@@ -13,7 +13,9 @@ impl App {
         // Ambiance : deux halos aux couleurs de la pochette, qui dérivent lentement.
         let g = self.glow;
         let tint = ((g[0] as u32) << 16) | ((g[1] as u32) << 8) | g[2] as u32;
-        let tint2 = ((g[2] as u32) << 16) | ((g[0] as u32) << 8) | g[1] as u32;
+        // The second halo is a neighbouring hue of the cover (not its channels swapped, which turned warm covers green).
+        let h = hue_rotate(g, -42.0);
+        let tint2 = ((h[0] as u32) << 16) | ((h[1] as u32) << 8) | h[2] as u32;
         let strength = if self.theme == 1 { 0.5 } else { 1.0 };
         let (dx, dy) = ((self.phase * 0.35).sin() * 26.0, (self.phase * 0.27).cos() * 12.0);
         r.glow(OX + 215.0 + dx, 100.0 + dy, 190.0, 150.0, tint, 0.30 * strength);

@@ -1,166 +1,238 @@
-# Rusty Island
+<div align="center">
 
-Une Dynamic Island légère pour Windows 10/11, écrite en Rust.
+<img src="docs/images/banner.png" alt="Rusty Island: a Dynamic Island for Windows" width="100%">
 
-## Installation
+<br>
 
-Télécharge `ilot-setup-x64.exe` depuis les [releases GitHub](https://github.com/GogoChad/rusty-island/releases), lance-le et suis l’assistant. L’installation se fait dans le profil utilisateur, sans demander les droits administrateur. Le menu Démarrer contient les raccourcis de lancement et de désinstallation.
+<a href="https://github.com/GogoChad/rusty-island/releases/latest"><img src="https://img.shields.io/github/v/release/GogoChad/rusty-island?style=for-the-badge&label=release&color=7c5cff&labelColor=1b1530" alt="Latest release"></a>
+<a href="https://github.com/GogoChad/rusty-island/releases"><img src="https://img.shields.io/github/downloads/GogoChad/rusty-island/total?style=for-the-badge&label=downloads&color=7c5cff&labelColor=1b1530" alt="Downloads"></a>
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows11&logoColor=white&labelColor=1b1530" alt="Windows 10 and 11">
+<img src="https://img.shields.io/badge/Rust-native-CE422B?style=for-the-badge&logo=rust&logoColor=white&labelColor=1b1530" alt="Written in Rust">
 
-Le menu de l’icône près de l’horloge permet de choisir l’écran, activer le mode discret, gérer le démarrage automatique et vérifier les mises à jour. Le menu de sélection mémorise l’écran choisi.
+<h3>The notch your PC never had: music, lyrics, meetings and privacy at the top of your screen.</h3>
 
-Pour publier une nouvelle version, augmente `version` dans `Cargo.toml`, pousse un tag Git correspondant (par exemple `v0.6.0`), puis pousse ce tag. GitHub Actions compile l’application, crée l’installateur Windows et le joint à la Release. Depuis Rusty Island, **Vérifier les mises à jour** télécharge et installe la dernière Release stable.
+<a href="https://github.com/GogoChad/rusty-island/releases/latest/download/ilot-setup-x64.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-ilot--setup--x64.exe-7c5cff?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows" height="42"></a>
 
-## Fonctionnalités
+<sub>Free · 2.7 MB installer · no admin rights · English & French</sub>
 
-- Aperçu des commandes de lecture Windows, du morceau et de sa pochette.
-- Minuteur, statistiques système et raccourci `Ctrl+Alt+I` pour afficher ou masquer l’îlot.
-- Masquage en plein écran ou en mode présentation ; le mode discret coupe les aperçus et les sons de rappel.
-- Panneau plus large, titres de morceaux défilants, animations d’ouverture et de retour au repos réglables sur trois vitesses, réglages bilingues français/anglais et trois thèmes.
-- Conversion locale de fichiers et de liens YouTube vers le dossier de téléchargement choisi dans les réglages ; les erreurs affichent une cause utile quand elle est détectable.
-- Indicateur violet animé au survol, icône Rusty Island personnalisée et menu contextuel dessiné sur mesure dans la zone de notification.
-- Clic droit ou menu de l’icône près de l’horloge pour les réglages et les mises à jour.
+<br><br>
 
-La conversion de liens YouTube nécessite `yt-dlp` et FFmpeg dans le `PATH` ou à côté de `ilot.exe`. Installation possible avec :
+**[Features](#-features)** · **[Install](#-install)** · **[Shortcuts](#%EF%B8%8F-gestures--shortcuts)** · **[Privacy](#-privacy)** · **[Build](#%EF%B8%8F-build-from-source)** · **[Changelog](CHANGELOG.md)** · **[Français](README.fr.md)**
+
+</div>
+
+<br>
+
+## ✨ Why Rusty Island
+
+Rusty Island is a small black capsule that sits at the top of your screen. Hover it and it opens into a panel with what you're listening to, the lyrics, your next meeting, a timer and the apps using your camera. Move away and it folds back.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**🪶 Light**<br>
+<sub>One 1.3 MB native executable. No Electron, no web view, no background service.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**🎞️ Smooth**<br>
+<sub>Drawn on the GPU with Direct2D. Every frame is timed to your display's refresh, at 60, 120 or 144 Hz, and moved by real spring physics.</sub>
+
+</td>
+<td width="33%" valign="top">
+
+**🔒 Private**<br>
+<sub>Everything stays on your PC. It can stay out of screen shares and recordings, and it hides private text during calls.</sub>
+
+</td>
+</tr>
+</table>
+
+<br>
+
+## 🎵 Features
+
+### Now playing, done right
+
+<img src="docs/images/home.png" alt="The open island playing a song" width="100%">
+
+- Works with **any app in the Windows media controls**: Spotify, browsers (YouTube, SoundCloud…) and most players.
+- **The cover keeps its real shape**: square for albums, 16:9 for videos. Black bars of YouTube thumbnails are removed and Shorts are cropped, never squeezed.
+- **A seek bar you can drag.** It glides with playback and grows a knob under the pointer, and the right side shows the time left.
+- The music bars **follow the real audio level**, and the clean title hides the `#hashtags` video sites add.
+- Quick timers, CPU / RAM / GPU, weather and a dock that opens every page.
+
+### Live lyrics that flow
+
+<img src="docs/images/lyrics.png" alt="Synced lyrics page" width="100%">
+
+- **Synced lyrics** from [LRCLIB](https://lrclib.net), filled **word by word** when the lyrics have word timing.
+- A **spring cascade** that follows the song, and an ambient glow taken from the cover.
+- **Romanization** for Japanese (including kanji, read offline by Windows), Korean and Russian / Ukrainian.
+- Click a line to jump there, right-click to copy it, and nudge the timing ±0.5 s per song.
+
+### Small when it should be
+
+<img src="docs/images/compact.png" alt="The closed island showing a timer, and a new song preview" width="100%">
+
+The closed island shows the time and a running timer. It drops down briefly for a new song, volume and brightness, low battery, charger, screenshots, network changes and upcoming meetings. It stays out of the way in full-screen apps, presentations and calls.
+
+### Your day, at a glance
+
+<img src="docs/images/calendar.png" alt="Calendar page with meetings" width="100%">
+
+- Meetings from the **Windows calendar** (your Outlook, Google or iCloud accounts) or a **private iCal link**. It reads recurring events, exceptions and time zones.
+- A countdown 10 minutes before, then a **Join** button for Teams, Meet, Zoom, Webex and others.
+- **Reminders in plain words**: *"call mom in 20 min"*, *"dentist tomorrow 9:30"*, *"gym at 5pm"*. Snooze them from the notification.
+
+### Camera & microphone, under control
+
+<img src="docs/images/privacy.png" alt="Privacy page" width="100%">
+
+- See **which app is using your camera or mic**, and for how long.
+- **Turn the camera off** (`Ctrl+Alt+K`) or **mute every microphone** (`Ctrl+Alt+M`) in one keystroke.
+- A live **mirror** to check yourself before a call. Nothing is recorded.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### A real tray menu
+
+<img src="docs/images/menu.png" alt="Tray menu" width="100%">
+
+Right-click the tray icon to get toggles, **volume and screen brightness** sliders (external monitors through DDC/CI), page shortcuts and the display picker.
+
+</td>
+<td width="50%" valign="top">
+
+### Light, dark, yours
+
+<img src="docs/images/light.png" alt="Light theme" width="100%">
+
+Three themes, three animation speeds and a *Reduce motion* mode. Battery saver makes it lighter still, and the interface comes in English and French.
+
+<br>
+
+**Also inside:** Weather (Open-Meteo), Notes, Clipboard history, a **Shelf** to park dragged files, a file & link converter (FFmpeg / yt-dlp), System stats, Bluetooth headphone battery, a second clock, and one-click Chat with Claude, Gemini or DeepSeek.
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
+<img src="docs/images/music.png" alt="Music page" width="100%">
+<img src="docs/images/weather.png" alt="Weather page" width="100%">
+</details>
+
+<br>
+
+## 📦 Install
+
+1. Download **[`ilot-setup-x64.exe`](https://github.com/GogoChad/rusty-island/releases/latest/download/ilot-setup-x64.exe)** from the latest release.
+2. Run it. It installs for your user only, without admin rights.
+3. The island appears at the top of your main screen. Hover it.
+
+> [!NOTE]
+> The installer isn't code-signed yet. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**.
+
+**Updates:** Rusty Island checks GitHub once a week (or on demand from the tray menu). It installs a new version only after you agree, and checks its SHA-256 fingerprint first.
+
+**Requirements:** Windows 10 or 11, 64-bit. For the converter, optionally install `yt-dlp` and FFmpeg (`winget install yt-dlp.yt-dlp`).
+
+<br>
+
+## ⌨️ Gestures & shortcuts
+
+| Do this | To |
+|---|---|
+| Hover the island | Open it |
+| Scroll on it | Change the volume |
+| Drag the closed island | Move it · flick it up to hide it |
+| Drop files on it | Keep them on the Shelf, or convert them |
+| Right-click a page | Go back Home |
+| Right-click the tray icon | Open the menu |
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> | Show / hide the island |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> | Mute / unmute every microphone |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> | Turn the camera off / on |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | New note |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> | Keyboard control (Tab, arrows, Enter, Esc) |
+
+<sub>The modifier can be changed to Ctrl+Shift or Win+Alt, or turned off, in Settings › More.</sub>
+
+<br>
+
+## 🔒 Privacy
+
+Your notes, reminders, clipboard and settings are stored **only on your PC**. The island talks to the internet only for these:
+
+| Service | Why | What is sent |
+|---|---|---|
+| [LRCLIB](https://lrclib.net) | Lyrics | Title, artist, duration of the current song |
+| [Open-Meteo](https://open-meteo.com) | Weather | The city you chose |
+| GitHub | Weekly update check | Nothing personal |
+| Your iCal link | Meetings (optional) | Nothing: it is only downloaded |
+
+The built-in diagnostic and log never contain titles, texts, file or network names.
+
+<br>
+
+## 🛠️ Build from source
 
 ```powershell
-winget install yt-dlp.yt-dlp
-```
-
-## Compilation locale
-
-```powershell
+git clone https://github.com/GogoChad/rusty-island
+cd rusty-island
 cargo build --release --locked
 ```
 
-Pour créer l’installateur localement, installe Inno Setup 6 puis lance :
+The app is `target\release\ilot.exe`. Run it with `--diagnose` for a read-only health report of this PC, saved to `%APPDATA%\rusty-island-diagnostic.txt`.
+
+<details>
+<summary><b>Installer, signing, Microsoft Store</b></summary>
+<br>
+
+**Installer** (Inno Setup 6):
 
 ```powershell
 winget install JRSoftware.InnoSetup
-cargo build --release --locked
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=0.5.0 installer\ilot.iss
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /DAppVersion=0.12.0 installer\ilot.iss
 ```
 
-L’installateur `ilot-setup-x64.exe` est créé à la racine du projet.
+**Releases:** bump `version` in `Cargo.toml` and push a matching tag (`v0.12.0`). GitHub Actions builds the app and the installer, then attaches them to the release. Add the `SIGN_CERT_PFX_BASE64` and `SIGN_CERT_PASSWORD` secrets to sign both.
 
-## Paroles (v0.7)
-Clique sur la ligne de paroles de l'accueil pour ouvrir la page plein format.
+**Microsoft Store:** `installer\msix\build-msix.ps1` packs `ilot-x64.msix` with your Partner Center identity (`-IdentityName`, `-Publisher`, `-PublisherName`). The Store signs it. When packaged, start-up goes through a Windows startup task and updates go through the Store.
 
-- **Remplissage mot à mot** quand les paroles contiennent des balises `<mm:ss.xx>` (LRC amélioré) ; sinon la ligne se remplit au rythme estimé du chant, avec un bord adouci, et finit avant la ligne suivante.
-- **Défilement en cascade** : la ligne active monte tout de suite, les suivantes la rejoignent avec un léger retard (ressorts), comme dans Apple Music / Beautiful Lyrics.
-- **Halo d'ambiance** aux couleurs de la pochette, qui change en fondu d'un morceau à l'autre.
-- **Interludes et intro** : trois points qui se remplissent au fil de l'attente.
-- **Molette** : parcourir les paroles librement ; retour automatique à la ligne en cours après 3 s (la molette règle le volume partout ailleurs).
-- **Clic** sur une ligne pour sauter à ce moment, **clic droit** pour copier la ligne, survol mis en évidence.
-- **Romanisation** (bouton `Aa`) sous chaque ligne : russe/ukrainien, coréen (romanisation révisée) et japonais. Les kanji sont lus par l’analyseur japonais intégré à Windows (hors ligne) : il faut que la langue japonaise soit ajoutée dans Paramètres › Heure et langue › Langue ; sinon seuls les kana sont romanisés et le bouton `Aa` propose d’ouvrir ce réglage. Le chinois n’est pas romanisé. Le choix est mémorisé.
-- **Décalage ±0,5 s mémorisé par morceau**, remis à zéro quand le morceau change.
-- **Recherche plus robuste** : si le titre exact ne donne rien, nouvelle tentative sans « feat. », « Remastered », « Live »… et avec le premier artiste seulement.
-- Écritures gérées : latin, cyrillique, japonais, chinois, coréen, arabe et hébreu (de droite à gauche), thaï, devanagari. Paroles LRCLIB, mises en cache dans `%LOCALAPPDATA%\Rusty Island\lyrics`.
+</details>
 
-Tests de la logique : `rustc --edition 2021 --test src/lyrics.rs -o t && ./t`
+<details>
+<summary><b>How it's built</b></summary>
+<br>
 
-## Confort (v0.8)
+| | |
+|---|---|
+| Rendering | Direct2D + DirectWrite on a DXGI swap chain shown by DirectComposition, with a CPU fallback |
+| Motion | Damped springs solved in closed form, frames timed to the compositor clock |
+| Media | Windows media session API (SMTC), audio endpoint peak meter |
+| Lyrics | LRC / enhanced LRC parser, Windows Japanese reading API for kanji |
+| Calendar | `AppointmentStore` + an iCalendar parser with recurrence rules |
+| Privacy | Camera activity monitor, audio sessions, `SetWindowDisplayAffinity` |
+| Bindings | [`windows-rs`](https://github.com/microsoft/windows-rs) |
 
-- **Saisie intégrée** : notes, rappels et ville météo se tapent directement dans l’îlot (Entrée pour valider, Échap pour annuler, Ctrl+V pour coller, saisie japonaise/chinoise/coréenne au curseur). Plus de fenêtre PowerShell.
-- **Rappels en langage naturel**, avec aperçu en direct : « Appeler maman dans 20 min », « dentiste demain 9h30 », « 18h30 sport », « réunion lundi 8h », « gym at 5pm ».
-- **Annuler** pendant 6 s après la suppression d’une note, l’annulation d’un rappel, l’effacement du presse-papiers ou l’ignorance d’une application.
-- **Reporter un rappel** (+5 min, +1 h) depuis la notification.
-- **Heures calmes** (22 h – 7 h ou 23 h – 8 h) et **silence pendant les appels** (caméra ou micro actifs) dans Réglages › Confort.
-- **Aperçus plus discrets** : seulement pour un nouveau morceau (pas à la reprise), jamais deux fois en 2 minutes, ni en plein écran, en présentation ou en appel.
-- **Applications ignorées** : bouton « Ignorer » sur la page Musique (ex. un onglet YouTube) ; liste rétablie dans Réglages › Confort.
-- **Ouverture** sur l’accueil ou sur la dernière page (mémorisée entre deux lancements) ; un **clic droit** sur une page revient à l’accueil ; sur l’accueil, clic droit sur le titre pour copier « Titre – Artiste ».
-- **Délai de fermeture** plus tolérant, et l’îlot reste ouvert pendant la saisie ou une conversion.
-- **Minuteur visible** dans l’îlot fermé ; **détails** (RAM en Go, batterie en charge, vent, pluie) au survol des pastilles système et météo.
-- **Animations réduites** (Réglages › Général) : ni ressorts, ni défilement, ni halo animé.
-- **Sauvegarde** : exporter / importer tous les réglages, notes et rappels dans un fichier JSON.
-- **Visite guidée** au premier lancement, message « nouveautés » après une mise à jour ; masquer l’îlot est mémorisé (mode « icône seule »).
-- **Affichage CJK et cyrillique** : idéogrammes à la japonaise pour les morceaux japonais, polices de secours plus hautes non rognées, titres mal encodés (UTF-8 lu comme Windows-1252) réparés aussi pour le russe et le coréen.
+</details>
 
-## Animations (v0.9)
+<br>
 
-- **Dessin sur le GPU** : l’îlot est rendu par Direct2D dans une chaîne d’échange DXGI affichée par DirectComposition ; plus de copie de l’image par le processeur à chaque frame. Sans GPU utilisable (bureau à distance, pilote absent), retour automatique à l’ancien rendu.
-- **Calé sur l’écran** : chaque frame est calculée pour l’instant exact où elle s’affichera (horloge de composition de Windows), à 60, 120 ou 144 Hz ; plus de saut au début des animations.
-- **Ressorts « à la Apple »** résolus exactement (réponse + amortissement) : l’îlot s’élargit puis descend en s’ouvrant, se replie puis se resserre en se fermant, avec un léger rebond à l’ouverture seulement.
-- **Ouverture** : le contenu grandit de 94 % à 100 %, passe du flou au net et apparaît de haut en bas.
-- **Changement de page** : l’ancienne vue glisse et s’efface, la nouvelle arrive du côté de la navigation.
-- **Éléments partagés** : la pochette de l’aperçu vole jusqu’à sa place, le minuteur de l’îlot fermé rejoint sa pastille.
-- **Micro-interactions** : boutons qui s’enfoncent puis rebondissent, surbrillance qui glisse d’une icône du dock à l’autre, chiffres de l’horloge et du minuteur qui défilent, notification qui apparaît avec un petit rebond.
-- **Barres de musique** pilotées par le niveau sonore réel de la sortie audio.
-- « Animations réduites » (Réglages › Général) désactive tout cela.
+<div align="center">
 
-## Confidentialité (v0.10)
+**[Changelog](CHANGELOG.md)** · **[Manual test checklist](TESTS.md)** · **[Report a bug](https://github.com/GogoChad/rusty-island/issues)**
 
-Nouvelle page **Confidentialité** (icône bouclier dans le dock).
+<sub>Made with 🦀 Rust and Direct2D. Lyrics by LRCLIB, weather by Open-Meteo.</sub>
 
-- **Qui utilise la caméra ou le micro** : nom de l’appli et depuis combien de temps (« Teams · 12 min »), plus l’activité récente. L’information vient directement de Windows : le moniteur d’activité caméra et les sessions audio des micros. Plus de PowerShell lancé toutes les 3 secondes, et les voyants s’allument presque aussitôt.
-- **Alerte** : quand une appli allume la caméra ou le micro, l’îlot descend avec son nom (désactivable).
-- **Couper la caméra** (Ctrl+Alt+K) : désactive « Autoriser les applis à accéder à la caméra ». Immédiat, sans droits admin ; une appli qui filme déjà peut continuer jusqu’à ce qu’elle relâche la caméra.
-- **Désactiver l’appareil** : coupe la caméra dans le Gestionnaire de périphériques, même pour une appli qui filme. Windows demande l’accord administrateur à chaque fois. Les caméras infrarouges (Windows Hello) ne sont pas touchées.
-- **Couper le micro partout** (Ctrl+Alt+M) : coupe tous les micros d’un coup ; un point rouge reste dans l’îlot fermé. Réactiver ne rallume que ceux que l’îlot a coupés (et le micro par défaut).
-- **Miroir** : ta caméra en direct dans l’îlot, pour te vérifier avant un appel. Rien n’est enregistré ni envoyé ; la caméra s’éteint dès que tu quittes la page.
-- **Masquer le privé en appel** : pendant un appel, le presse-papiers, les notes et les titres de rappels sont masqués ; un clic les affiche pour la durée de l’appel.
-- **Invisible au partage d’écran** : l’îlot n’apparaît ni dans les partages d’écran, ni dans les enregistrements, ni dans les captures.
-- Dans l’îlot fermé : point vert = utilisé, point rouge = micro coupé, caméra barrée = caméra coupée.
-
-Note : Ctrl+Alt+M est aussi « Insérer un commentaire » dans Word ; tant que Rusty Island tourne, ce raccourci coupe le micro.
-
-## Nouveautés 0.11
-
-- **Étagère** (nouvelle icône du dock) : fais glisser des fichiers sur l’îlot, ils t’attendent ici. Fais-en glisser un vers un dossier, un mail ou un chat pour le déposer, ou « Tout copier » puis colle. Les fichiers restent à leur place : l’étagère ne garde que leur emplacement. Un seul fichier convertible propose toujours la conversion, comme avant.
-- **Alertes système** : volume et luminosité dans l’îlot fermé, batterie faible (20 % et 10 %), chargeur branché ou débranché, capture d’écran enregistrée (un clic l’ouvre), connexion, coupure et VPN. Chacune se désactive dans Réglages › Plus.
-- **Page Système** : réseau actuel (Wi-Fi, Ethernet, VPN) et batterie des écouteurs Bluetooth qui la donnent à Windows.
-- **Compte à rebours de réunion** : un rappel dans moins de 10 minutes affiche son décompte dans l’îlot fermé.
-- **2e horloge** : l’heure d’une autre ville à côté de la tienne, sur l’accueil (Réglages › Plus › En plus).
-- **Note rapide** : Ctrl+Alt+N ouvre une nouvelle note, prête à taper.
-- **Contrôle au clavier** : Ctrl+Alt+O. Tab ou les flèches pour se déplacer, Entrée pour appuyer, Échap pour revenir.
-- **Raccourcis configurables** : Ctrl+Alt, Ctrl+Maj, Win+Alt ou aucun (Réglages › Plus). Les lettres restent I (masquer), M (micro), K (caméra), N (note), O (clavier).
-- **Économie d’énergie** : avec l’économiseur de batterie de Windows (ou toujours), les animations deviennent sobres, le vu-mètre s’arrête et les micros sont vérifiés toutes les 3 s.
-- **Suit la souris** : sur plusieurs écrans, l’îlot fermé va sur l’écran où se trouve la souris.
-- **Historique gardé** : l’activité caméra et micro peut survivre à un redémarrage (7 jours, noms d’applis seulement).
-- **Diagnostic et journal** (Réglages › Plus › Outils) : un rapport de ce qui marche ou non sur ce PC, et un journal des erreurs. Aucun des deux ne contient de titres, de textes, de noms de fichiers ou de réseau.
-- **Mises à jour** : vérification une fois par semaine, ou à la demande. La version installée télécharge et installe la nouvelle version après ton accord, en vérifiant son empreinte SHA-256.
-
-Liste de vérification à la main : [TESTS.md](TESTS.md).
-
-### Signer l’application
-
-Sans signature, SmartScreen bloque le premier lancement et la demande administrateur affiche « Éditeur inconnu ». Avec un certificat de signature de code :
-
-```powershell
-powershell -ExecutionPolicy Bypass -File installer\sign.ps1 -Thumbprint <empreinte du certificat>
-```
-
-Pour les versions publiées par GitHub, ajoute deux secrets au dépôt : `SIGN_CERT_PFX_BASE64` (le fichier .pfx en base64) et `SIGN_CERT_PASSWORD`. Le workflow signe alors l’application et l’installateur ; sans ces secrets, il fonctionne comme avant.
-
-## Nouveautés 0.12
-
-- **Nouveau menu du clic droit** sur l'icône près de l'horloge (ou dans la petite flèche ^). En haut, le logo et l'état de l'îlot. Ensuite, quatre tuiles : Plein écran, Épingler, Démarrage, Discret. Puis les curseurs **Volume** (un clic sur le haut-parleur coupe le son) et **Luminosité**, et une liste d'actions avec icônes. En bas, Masquer et Quitter. Le menu s'ouvre avec une petite animation, et sa hauteur s'adapte à chaque page. « Ouvrir une page » montre une grille des 12 pages.
-- **Luminosité des écrans externes** par DDC/CI, le réglage interne de l'écran (celui de ses boutons), et des écrans de portable par WMI. Le curseur règle tous les écrans à la fois. Un écran qui ne répond pas affiche « Écrans non réglables depuis Windows ». Pour l'activer, il faut allumer l'option DDC/CI dans le menu de l'écran et le brancher directement sur la carte graphique, sans station d'accueil ni adaptateur.
-- **Réunions de ton agenda.** Deux sources sont lues toutes les 5 minutes, en lecture seule. D'abord l'agenda Windows : les comptes ajoutés à Windows, à activer ou couper dans Réglages › Plus › Agenda Windows. Ensuite un lien iCal que tu colles via Calendrier › Agenda… (l'« adresse secrète au format iCal » d'Outlook, Google ou iCloud). L'îlot affiche un compte à rebours 10 minutes avant une réunion. Au début de la réunion, un toast propose **Rejoindre** quand elle a un lien Teams, Meet, Zoom, Webex, Whereby, Jitsi, Skype ou GoTo. Les jours avec réunion ont un point dans le calendrier. Les réunions récurrentes (quotidiennes, hebdomadaires, mensuelles) et leurs exceptions sont gérées, ainsi que les fuseaux horaires Windows et IANA.
-- **Lecteur retravaillé.**
-  - La pochette garde sa vraie forme : carrée pour un album, 16:9 pour une vidéo. Elle n'est plus jamais étirée.
-  - Les bandes noires des miniatures YouTube sont retirées, et un Short (vidéo verticale) est recadré au centre au lieu d'être écrasé.
-  - Au changement de morceau, la pochette passe de l'une à l'autre en fondu et son cadre change de largeur en douceur.
-  - Les hashtags en fin de titre (#shorts #gaming…) sont masqués, et un titre trop long s'efface en fondu sur les bords au lieu d'être coupé au milieu d'une lettre.
-  - Sans paroles, la deuxième ligne montre la chaîne ou l'artiste en gris plutôt que « Paroles introuvables ».
-  - La barre de lecture avance sans à-coups (elle lisse les corrections de position des navigateurs) et s'épaissit en douceur au survol. Une poignée apparaît, et une zone claire montre où un clic t'amènerait. On peut maintenant la **faire glisser** : les temps suivent pendant le glissement, et la lecture va à cet endroit au relâchement. À droite, le temps restant s'affiche (-0:33).- **Logo dans l'application.** `ilot.exe` contient maintenant son icône et sa fiche de version (Propriétés › Détails). L'Explorateur, la barre des tâches, le Gestionnaire des tâches et l'icône près de l'horloge affichent le logo, net à 100, 125, 150 et 200 %.
-- **Microsoft Store.** `installer\msix\build-msix.ps1` fabrique `ilot-x64.msix`. Installée depuis le Store, l'appli utilise la tâche de démarrage de Windows et laisse le Store gérer les mises à jour.
-
-### Publier sur le Microsoft Store
-
-1. Crée un compte développeur sur Partner Center (https://partner.microsoft.com/dashboard), puis réserve le nom « Rusty Island ».
-2. Dans *Gestion du produit › Identité du produit*, relève **Package/Identity/Name**, **Package/Identity/Publisher** et **PublisherDisplayName**.
-3. Compile, puis fabrique le paquet avec ces valeurs :
-
-```powershell
-cargo build --release
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File installer\msix\build-msix.ps1 -IdentityName "<Name>" -Publisher "<Publisher>" -PublisherName "<PublisherDisplayName>"
-```
-
-4. Envoie `ilot-x64.msix` dans la soumission. Le Store le signe lui-même, aucun certificat n'est nécessaire. Deux autorisations demandent une justification lors de la soumission : `runFullTrust` (c'est une appli de bureau) et `allowElevation` (la demande administrateur de « Désactiver la caméra »).
-
-### Mises à jour par GitHub
-
-Les mises à jour cherchent les versions publiées sur `GogoChad/rusty-island`. Pour publier la 0.12, envoie tout le dossier sur le dépôt, y compris `assets/` et `build.rs`, puis crée le tag `v0.12.0` : le workflow fabrique l'installateur et l'attache à la release.
+</div>

@@ -754,6 +754,21 @@ fn conv(i: usize) -> Rect {
     (OX + 20.0 + i as f32 * 68.0, 234.0, 62.0, 26.0)
 }
 
+/// Rotates an RGB colour (0…255) around the hue wheel by `degrees`, keeping its brightness (luminance-preserving
+/// matrix, as in CSS `hue-rotate`).
+fn hue_rotate(c: [f32; 3], degrees: f32) -> [f32; 3] {
+    let (s, k) = degrees.to_radians().sin_cos();
+    let m = [
+        [0.213 + 0.787 * k - 0.213 * s, 0.715 - 0.715 * k - 0.715 * s, 0.072 - 0.072 * k + 0.928 * s],
+        [0.213 - 0.213 * k + 0.143 * s, 0.715 + 0.285 * k + 0.140 * s, 0.072 - 0.072 * k - 0.283 * s],
+        [0.213 - 0.213 * k - 0.787 * s, 0.715 - 0.715 * k + 0.715 * s, 0.072 + 0.928 * k + 0.072 * s],
+    ];
+    let mut out = [0.0; 3];
+    for (i, row) in m.iter().enumerate() {
+        out[i] = (row[0] * c[0] + row[1] * c[1] + row[2] * c[2]).clamp(0.0, 255.0);
+    }
+    out
+}
 /// Widest art frame on Home (16:9).
 const ART_WIDEST: f32 = 16.0 / 9.0;
 
@@ -3069,5 +3084,13 @@ mod player_tests {
         assert!((art_shape((0.0, 0.0, 1280.0, 720.0)) - 16.0 / 9.0).abs() < 1e-4);
         assert_eq!(art_shape((0.0, 0.0, 720.0, 1280.0)), 1.0);
         assert!((art_shape((0.0, 0.0, 2560.0, 1080.0)) - 16.0 / 9.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn second_glow_is_a_neighbouring_hue() {
+        // Orange stays warm (more red or pink), it never turns green.
+        let h = hue_rotate([255.0, 140.0, 40.0], -42.0);
+        assert!(h[0] > h[1] && h[0] > 150.0, "{h:?}");
+        assert_eq!(hue_rotate([120.0, 80.0, 200.0], 0.0).map(f32::round), [120.0, 80.0, 200.0]);
     }
 }
