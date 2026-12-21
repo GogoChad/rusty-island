@@ -2,17 +2,18 @@
     [Parameter(Mandatory = $true)] [string] $Repository,
     [Parameter(Mandatory = $true)] [string] $CurrentVersion,
     [Parameter(Mandatory = $true)] [string] $AppPath,
-    [bool] $English = $false
+    # A switch: Windows PowerShell -File cannot turn the text 'true' into a [bool] (the old parameter always failed).
+    [switch] $English
 )
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 
-$caption = if ($English) { 'Îlot — updates' } else { 'Îlot — mises à jour' }
+$caption = if ($English) { 'Rusty Island — updates' } else { 'Rusty Island — mises à jour' }
 
 try {
     $headers = @{
-        'User-Agent' = 'Ilot-Updater'
+        'User-Agent' = 'Rusty Island-Updater'
         'Accept'     = 'application/vnd.github+json'
     }
     $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repository/releases/latest" -Headers $headers -TimeoutSec 20
@@ -21,7 +22,7 @@ try {
     $current = [version]$CurrentVersion
 
     if ($latest -le $current) {
-        $message = if ($English) { "Îlot is up to date (version $CurrentVersion)." } else { "Îlot est à jour (version $CurrentVersion)." }
+        $message = if ($English) { "Rusty Island is up to date (version $CurrentVersion)." } else { "Rusty Island est à jour (version $CurrentVersion)." }
         [void][System.Windows.Forms.MessageBox]::Show($message, $caption, 'OK', 'Information')
         exit 0
     }

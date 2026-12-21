@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rusty Island as an MSIX package (Microsoft Store). build-msix.ps1 fills in the {TOKENS}:
+     for the Store, Identity Name, Publisher and Publisher display name come from Partner Center
+     (Product management > Product identity). -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 rescap">
+
+  <Identity Name="{IDENTITY}" Publisher="{PUBLISHER}" Version="{VERSION}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Rusty Island</DisplayName>
+    <PublisherDisplayName>{PUBLISHER_NAME}</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>A Dynamic Island for Windows: music and lyrics, timers, calendar, files, privacy.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="fr-FR" />
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <Application Id="RustyIsland" Executable="ilot.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Rusty Island"
+        Description="Rusty Island"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <!-- "Start with Windows" in the tray menu turns this on or off. -->
+        <uap5:Extension Category="windows.startupTask" Executable="ilot.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="RustyIslandStartup" Enabled="false" DisplayName="Rusty Island" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <!-- Meetings from the Windows calendar. -->
+    <uap:Capability Name="appointments" />
+    <!-- A desktop app; "allowElevation" for the administrator prompt of "Device off" on the Privacy page. -->
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="allowElevation" />
+    <!-- The camera mirror on the Privacy page. -->
+    <DeviceCapability Name="webcam" />
+  </Capabilities>
+</Package>

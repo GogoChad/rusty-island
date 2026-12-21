@@ -4,9 +4,10 @@ version = 4
 
 [[package]]
 name = "ilot"
-version = "0.4.0"
+version = "0.12.0"
 dependencies = [
  "windows",
+ "windows-core",
 ]
 
 [[package]]

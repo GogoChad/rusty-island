@@ -1,18 +1,31 @@
 [package]
 name = "ilot"
-version = "0.4.0"
+version = "0.12.0"
 edition = "2021"
+build = "build.rs"
+
+[dependencies]
+windows-core = "0.58"
 
 [dependencies.windows]
 version = "0.58"
 features = [
-  "Foundation", "Foundation_Numerics", "Media_Control", "Storage_Streams",
+  "Foundation", "Globalization", "Web_Http", "Web_Http_Headers", "Foundation_Collections", "Data_Json", "Foundation_Numerics", "Media_Control", "Storage_Streams",
   "Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common",
   "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging",
   "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation",
   "Win32_System_Threading", "Win32_System_Diagnostics_Debug", "Win32_System_WinRT",
-  "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Ime",
   "Win32_UI_Controls",
+  "Win32_UI_Shell_Common",
+  "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_DirectComposition",
+  "Win32_System_Performance", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints",
+  "Win32_System_Registry", "Win32_Security", "Win32_Devices_DeviceAndDriverInstallation",
+  "Media_Capture", "Media_Capture_Frames", "Media_MediaProperties", "Graphics_Imaging",
+  "Win32_Media_MediaFoundation", "implement",
+  "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Networking_NetworkListManager",
+  "Win32_System_Wmi", "Win32_System_Variant", "Win32_Devices_Properties", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_System_Time",
+  "Win32_System_Rpc", "Win32_Devices_Display", "ApplicationModel_Appointments",
 ]
 
 [profile.release]

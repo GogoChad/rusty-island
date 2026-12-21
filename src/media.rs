@@ -1,6 +1,6 @@
 //! Lecture en cours via l'API système Windows (Spotify, navigateurs, etc.), sur un thread dédié.
 use std::sync::{mpsc::Receiver, Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
@@ -18,6 +18,10 @@ pub struct Track {
     pub cover: Arc<Vec<u8>>,
     /// Change à chaque nouvelle pochette.
     pub cover_id: u64,
+    /// Instant où la position a été mesurée (extrapolation fluide côté UI).
+    pub at: Option<Instant>,
+    /// Application source (identifiant SMTC), pour l'afficher ou l'ignorer.
+    pub app: String,
 }
 
 pub enum Cmd {
@@ -40,7 +44,17 @@ pub fn run(shared: Shared, rx: Receiver<Cmd>) {
     let mut retries = 0;
     loop {
         let cmd = rx.recv_timeout(Duration::from_millis(500)).ok();
-        let session = manager.GetCurrentSession().ok();
+        // Session courante, sauf si son application est ignorée : on prend alors une autre session
+        // (de préférence en lecture) d'une application autorisée.
+        let muted = crate::extra::muted_apps();
+        let app_of = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
+        let allowed = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| !muted.contains(&app_of(s));
+        let session = manager.GetCurrentSession().ok().filter(|s| allowed(s)).or_else(|| {
+            let all = manager.GetSessions().ok()?;
+            let list: Vec<_> = (0..all.Size().unwrap_or(0)).filter_map(|i| all.GetAt(i).ok()).filter(|s| allowed(s)).collect();
+            let is_playing = |s: &windows::Media::Control::GlobalSystemMediaTransportControlsSession| s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).map(|p| p == Status::Playing).unwrap_or(false);
+            list.iter().find(|s| is_playing(s)).cloned().or_else(|| list.into_iter().next())
+        });
         if let (Some(s), Some(c)) = (&session, cmd) {
             let op = match c {
                 Cmd::Toggle => s.TryTogglePlayPauseAsync(),
@@ -51,12 +65,13 @@ pub fn run(shared: Shared, rx: Receiver<Cmd>) {
             let _ = op.and_then(|o| o.get());
         }
         let track = session.and_then(|s| {
+            let s = &s;
             let props = s.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
-            let title = props.Title().ok()?.to_string();
+            let title = repair_mojibake(props.Title().ok()?.to_string());
             if title.is_empty() {
                 return None;
             }
-            let artist = props.Artist().map(|a| a.to_string()).unwrap_or_default();
+            let artist = props.Artist().map(|a| repair_mojibake(a.to_string())).unwrap_or_default();
             let new_key = format!("{title}\0{artist}");
             if new_key != key {
                 key = new_key;
@@ -100,8 +115,31 @@ pub fn run(shared: Shared, rx: Receiver<Cmd>) {
                     (pos, secs(t.EndTime()))
                 })
                 .unwrap_or_default();
-            Some(Track { title, artist, playing, position, duration, cover: cover.clone(), cover_id })
+            Some(Track { title, artist, playing, position, duration, cover: cover.clone(), cover_id, at: Some(Instant::now()), app: app_of(s) })
         });
         *shared.lock().unwrap() = track;
     }
+}
+
+/// Repairs UTF-8 metadata that a player decoded as Windows-1252 before SMTC exposed it.
+fn repair_mojibake(value: String) -> String {
+    // UTF-8 lu comme Windows-1252 : japonais (ã…), cyrillique (Ð/Ñ…), coréen (ê/ë/ì/í…).
+    if !value.chars().any(|c| matches!(c as u32, 0xc2..=0xf4)) {
+        return value;
+    }
+    let mut bytes = Vec::with_capacity(value.len());
+    for ch in value.chars() {
+        let byte = match ch {
+            '€' => 0x80, '‚' => 0x82, 'ƒ' => 0x83, '„' => 0x84, '…' => 0x85,
+            '†' => 0x86, '‡' => 0x87, 'ˆ' => 0x88, '‰' => 0x89, 'Š' => 0x8a,
+            '‹' => 0x8b, 'Œ' => 0x8c, 'Ž' => 0x8e, '‘' => 0x91, '’' => 0x92,
+            '“' => 0x93, '”' => 0x94, '•' => 0x95, '–' => 0x96, '—' => 0x97,
+            '˜' => 0x98, '™' => 0x99, 'š' => 0x9a, '›' => 0x9b, 'œ' => 0x9c,
+            'ž' => 0x9e, 'Ÿ' => 0x9f,
+            c if c as u32 <= 0xff => c as u8,
+            _ => return value,
+        };
+        bytes.push(byte);
+    }
+    String::from_utf8(bytes).unwrap_or(value)
 }

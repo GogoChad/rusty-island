@@ -1,2 +1,6 @@
 /target/
 /ilot-setup-x64.exe
+/ilot.exe
+/ilot-new.exe
+*.msix
+/*.png
